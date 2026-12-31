@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+echo "========== BATCH DOWNLOAD =========="
+echo "Paste one video URL per line."
+echo "Press Enter on an empty line to start."
+URLS=()
+while true; do
+    read -r -p "URL: " U
+    [ -z "$U" ] && break
+    URLS+=("$U")
+done
+
+if [ ${#URLS[@]} -eq 0 ]; then
+    echo "No URLs entered."
+    exit 0
+fi
+
+echo
+echo "Queued: ${#URLS[@]} URL(s)"
+for U in "${URLS[@]}"; do
+    echo
+    echo "Processing: $U"
+    "$HOME/bin/video" "$U"
+done
+echo
+echo "Batch process finished."

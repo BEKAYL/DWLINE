@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+
+R='\033[0m'
+C='\033[1;36m'
+M='\033[1;35m'
+G='\033[1;32m'
+Y='\033[1;33m'
+RED='\033[1;31m'
+W='\033[1;37m'
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+
+clear
+
+echo -e "${C}"
+echo "╔══════════════════════════════════╗"
+echo "║        DWLINE SHARE SYSTEM       ║"
+echo "╚══════════════════════════════════╝"
+echo -e "${R}"
+
+if ! command -v termux-share >/dev/null 2>&1; then
+    echo -e "${RED}ERROR: termux-share not found.${R}"
+    exit 1
+fi
+
+mkdir -p "$DEST"
+
+mapfile -d '' FILES < <(find "$DEST" -maxdepth 1 -type f -print0 | sort -z)
+
+if [ ${#FILES[@]} -eq 0 ]; then
+    echo -e "${Y}No files available to share.${R}"
+    exit 0
+fi
+
+echo -e "${M}SELECT A FILE TO SHARE:${R}"
+echo
+
+for i in "${!FILES[@]}"; do
+    NAME=$(basename "${FILES[$i]}")
+    SIZE=$(du -h "${FILES[$i]}" | cut -f1)
+    printf "${C}[%02d]${R} ${W}%-28s${R} ${G}%8s${R}\n" "$((i+1))" "$NAME" "$SIZE"
+done
+
+echo
+echo -e "${Y}[00] Cancel${R}"
+echo
+
+read -r -p "  [DWLINE] SELECT FILE >> " CHOICE
+
+if [[ ! "$CHOICE" =~ ^[0-9]+$ ]] || [ "$CHOICE" -eq 0 ]; then
+    echo -e "${Y}Sharing cancelled.${R}"
+    exit 0
+fi
+
+INDEX=$((CHOICE-1))
+
+if [ "$INDEX" -ge "${#FILES[@]}" ]; then
+    echo -e "${RED}Invalid selection.${R}"
+    exit 1
+fi
+
+SELECTED="${FILES[$INDEX]}"
+
+echo
+echo -e "${G}Opening Android Share Menu...${R}"
+termux-share -a send "$SELECTED"
+
+echo
+echo -e "${G}SHARE REQUEST SENT.${R}"

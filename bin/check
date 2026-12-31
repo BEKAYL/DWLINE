@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+echo "========== SYSTEM CHECK =========="
+for CMD in yt-dlp ffmpeg deno gallery-dl; do
+    if command -v "$CMD" >/dev/null 2>&1; then
+        echo "[OK] $CMD: $("$CMD" --version 2>&1 | head -n 1)"
+    else
+        echo "[MISSING] $CMD"
+    fi
+done
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+mkdir -p "$DEST"
+if touch "$DEST/.dwline_test" 2>/dev/null; then
+    rm -f "$DEST/.dwline_test"
+    echo "[OK] Download folder is writable."
+else
+    echo "[ERROR] Cannot write to Download/DWLINE."
+fi
+
+echo
+echo "Scripts:"
+for S in video mp3 pic playlist sub info files batch check; do
+    [ -x "$HOME/bin/$S" ] && echo "[OK] $S" || echo "[MISSING] $S"
+done
+echo "================================="

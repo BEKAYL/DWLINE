@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+mkdir -p "$DEST"
+
+URL="$1"
+
+if [ -z "$URL" ]; then
+    read -r -p "Paste image/post URL: " URL
+fi
+
+if [ -z "$URL" ]; then
+    echo "No URL provided."
+    exit 1
+fi
+
+echo "========== IMAGE DOWNLOADER =========="
+echo "Downloading images..."
+echo "======================================"
+
+BEFORE=$(mktemp)
+AFTER=$(mktemp)
+trap 'rm -f "$BEFORE" "$AFTER"' EXIT
+
+find "$DEST" -type f -print0 | sort -z > "$BEFORE"
+
+if gallery-dl \
+--directory "$DEST" \
+--filename "{filename}.{extension}" \
+"$URL"; then
+
+    find "$DEST" -type f -print0 | sort -z > "$AFTER"
+
+    python - "$BEFORE" "$AFTER" <<'PY'
+import sys
+from pathlib import Path
+
+before = set(Path(sys.argv[1]).read_bytes().split(b"\0"))
+after = set(Path(sys.argv[2]).read_bytes().split(b"\0"))
+
+for item in sorted(after - before - {b""}):
+    print(item.decode(errors="replace"))
+PY
+
+    while IFS= read -r FILE; do
+        [ -f "$FILE" ] && "$HOME/bin/history-log" "Image" "$FILE" "$URL"
+    done < <(
+        python - "$BEFORE" "$AFTER" <<'PY'
+import sys
+from pathlib import Path
+
+before = set(Path(sys.argv[1]).read_bytes().split(b"\0"))
+after = set(Path(sys.argv[2]).read_bytes().split(b"\0"))
+
+for item in sorted(after - before - {b""}):
+    print(item.decode(errors="replace"))
+PY
+    )
+
+    echo "======================================"
+    echo "Download process finished!"
+    echo "Location: Download/DWLINE"
+else
+    echo "Image download failed. Check the URL or login requirements."
+fi

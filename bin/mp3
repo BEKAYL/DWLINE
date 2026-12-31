@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+ARCH="$HOME/.config/yt-dlp"
+mkdir -p "$DEST" "$ARCH"
+PATHFILE=$(mktemp "$ARCH/mp3-path.XXXXXX")
+
+URL="$1"
+
+if [ -z "$URL" ]; then
+    read -r -p "Paste audio/video URL: " URL
+fi
+
+if [ -z "$URL" ]; then
+    echo "No URL provided."
+    exit 1
+fi
+
+echo "Downloading and converting to MP3..."
+
+if yt-dlp --no-playlist \
+-x --audio-format mp3 --audio-quality 0 \
+--windows-filenames \
+--trim-filenames 180 \
+--no-overwrites \
+--download-archive "$ARCH/audio-archive.txt" \
+--print-to-file after_move:filepath "$PATHFILE" \
+-o "$DEST/%(title)s [%(id)s].%(ext)s" \
+"$URL"; then
+    echo "======================================"
+    echo "MP3 completed or already downloaded!"
+    echo "Saved in: Download/DWLINE"
+    while IFS= read -r FILE; do
+        [ -f "$FILE" ] && "$HOME/bin/history-log" "MP3" "$FILE" "$URL"
+    done < "$PATHFILE"
+else
+    echo "Audio download failed."
+fi
+rm -f "$PATHFILE"

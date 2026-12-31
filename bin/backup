@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+DEST="$HOME/storage/shared/Download/DWLINE/Backups"
+DATE=$(date +%Y-%m-%d_%H-%M-%S)
+ARCHIVE="$DEST/DWLINE_BACKUP_$DATE.tar.gz"
+
+SCRIPTS=(menu video mp3 pic playlist sub info files batch check backup restore share history history-log history-setup dwweb spd net-monitor)
+FILES=()
+
+mkdir -p "$DEST" "$HOME/.config/dwline"
+
+for f in "${SCRIPTS[@]}"; do
+    [ ! -f "$HOME/bin/$f" ] || FILES+=("bin/$f")
+done
+
+[ ! -d "$HOME/.config/dwline" ] || FILES+=(".config/dwline")
+
+if [ "${#FILES[@]}" -eq 0 ]; then
+    echo "ERROR: No DWLINE files found."
+    exit 1
+fi
+
+echo "Creating DWLINE-only backup..."
+echo "Included: ${#FILES[@]} entries"
+echo "Personal .bashrc and unrelated bin files are excluded."
+
+if tar -czf "$ARCHIVE" -C "$HOME" "${FILES[@]}" &&
+   tar -tzf "$ARCHIVE" >/dev/null 2>&1; then
+    echo
+    echo "BACKUP CREATED AND VERIFIED"
+    echo "File: $ARCHIVE"
+    du -h "$ARCHIVE"
+else
+    rm -f "$ARCHIVE"
+    echo "ERROR: Backup failed verification."
+    exit 1
+fi

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+ARCH="$HOME/.config/yt-dlp"
+mkdir -p "$DEST" "$ARCH"
+
+read -r -p "Paste playlist URL: " URL
+[ -z "$URL" ] && { echo "No URL provided."; exit 1; }
+
+echo "1) Best quality"
+echo "2) 1080p"
+echo "3) 720p"
+echo "4) 480p"
+read -r -p "Choose quality: " Q
+
+case "$Q" in
+  1) F="bv*+ba/b" ;;
+  2) F="bv*[height<=1080]+ba/b[height<=1080]" ;;
+  3) F="bv*[height<=720]+ba/b[height<=720]" ;;
+  4) F="bv*[height<=480]+ba/b[height<=480]" ;;
+  *) echo "Invalid choice."; exit 1 ;;
+esac
+
+PATHFILE=$(mktemp "$ARCH/playlist-path.XXXXXX")
+trap 'rm -f "$PATHFILE"' EXIT
+
+if yt-dlp --yes-playlist -f "$F" --merge-output-format mp4 \
+--windows-filenames --trim-filenames 180 --no-overwrites \
+--download-archive "$ARCH/playlist-archive.txt" \
+--print-to-file after_move:filepath "$PATHFILE" \
+-o "$DEST/%(playlist_title)s/%(title)s [%(id)s].%(ext)s" "$URL"; then
+
+    while IFS= read -r FILE; do
+        [ -f "$FILE" ] && "$HOME/bin/history-log" "Playlist" "$FILE" "$URL"
+    done < "$PATHFILE"
+
+    echo
+    echo "Playlist process finished. Location: Download/DWLINE"
+else
+    echo "Playlist download failed."
+fi

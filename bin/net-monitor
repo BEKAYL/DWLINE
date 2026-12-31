@@ -1,0 +1,672 @@
+#!/usr/bin/env python3
+import html, json, os, subprocess, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from datetime import datetime
+import sys; sys.path.insert(0, str(Path.home() / ".config/dwline/lib"))
+
+HOST, PORT = "127.0.0.1", 8765
+CFG = Path.home() / ".config/dwline"
+HISTORY = CFG / "net-history.json"
+LOGO = Path.home() / "dwline-logo.png"
+CFG.mkdir(parents=True, exist_ok=True)
+lock = threading.Lock()
+test_state = {"running": False, "phase": "idle", "result": None, "error": None}
+
+PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#080b14">
+<title>DWLINE NET MONITOR</title>
+<style>
+:root{
+  --bg:#050505;
+  --glass:rgba(15,23,42,.55);
+  --glass-strong:rgba(15,23,42,.75);
+  --border:rgba(56,189,248,.16);
+  --border-strong:rgba(56,189,248,.4);
+  --cyan:#00f2ff;
+  --magenta:#ff00ff;
+  --green:#10b981;
+  --text:#e2e8f0;
+  --muted:#a5b4c8;
+  --dim:#64748b;
+  --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;min-height:100vh;color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:
+    radial-gradient(900px 500px at 50% -10%,rgba(0,242,255,.08),transparent 60%),
+    radial-gradient(700px 450px at 100% 90%,rgba(255,0,255,.06),transparent 50%),
+    var(--bg);
+  overflow-x:hidden;line-height:1.5;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,242,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,242,255,.03) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 70%);
+}
+.wrap{width:min(920px,100%);margin:auto;padding:16px 14px 46px}
+
+/* Header */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 2px 14px;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,242,255,.45),rgba(255,0,255,.35),transparent)}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand img{width:46px;height:46px;object-fit:contain;border-radius:12px;border:1px solid rgba(0,242,255,.25);background:rgba(0,242,255,.06);padding:4px}
+.brand-text{min-width:0}
+.brand-name{font-size:21px;font-weight:900;letter-spacing:2.2px;line-height:1;color:var(--cyan);text-shadow:0 0 18px rgba(0,242,255,.35)}
+.brand-name span{color:var(--magenta);text-shadow:0 0 18px rgba(255,0,255,.35)}
+.brand-sub{margin-top:5px;font-size:8.5px;letter-spacing:3.2px;color:var(--dim);font-weight:700;text-transform:uppercase}
+.status-pill{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--green);padding:8px 12px;border-radius:999px;border:1px solid rgba(16,185,129,.35);background:rgba(6,42,32,.85);box-shadow:0 0 18px rgba(16,185,129,.1)}
+.status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.55}}
+.status-pill.idle{color:var(--muted);border-color:rgba(148,163,184,.3);background:rgba(15,23,42,.8)}
+.status-pill.idle .dot{background:var(--muted);box-shadow:0 0 10px var(--muted)}
+
+/* Main Card */
+.card{
+  position:relative;overflow:hidden;
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:20px 18px 18px;
+  margin-top:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.card::before{
+  content:"";position:absolute;top:0;left:16px;right:16px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,242,255,.7),rgba(255,0,255,.6),transparent);
+}
+.card-title{font-size:9.5px;letter-spacing:2.4px;color:var(--cyan);font-weight:850;text-transform:uppercase;text-align:center;margin-bottom:14px}
+
+/* Gauge */
+.gauge-wrap{position:relative;width:280px;height:280px;margin:0 auto 10px}
+.gauge-wrap svg{width:100%;height:100%;display:block;transform:rotate(135deg)}
+.gauge-track{stroke-dasharray:448 597;stroke-linecap:round;fill:none;stroke:rgba(148,163,184,.12);stroke-width:10}
+.gauge-fill{fill:none;stroke:url(#gaugeGrad);stroke-width:10;stroke-linecap:round;filter:drop-shadow(0 0 10px rgba(0,242,255,.55));transition:stroke-dashoffset 1.2s ease}
+.tick{stroke:var(--muted);stroke-width:1.5}
+.tick-num{fill:var(--text);font-size:9px;font-weight:700;text-anchor:middle;dominant-baseline:middle}
+#needle{transform-origin:110px 110px;transform:rotate(0deg);transition:transform .35s ease-out;fill:#fff;filter:drop-shadow(0 0 5px var(--cyan))}
+.hub{fill:#0f172a;stroke:var(--cyan);stroke-width:3}
+.gauge-wrap.upload #needle{filter:drop-shadow(0 0 5px var(--magenta))}
+.gauge-wrap.testing #needle{animation:seek .9s ease-in-out infinite alternate}
+@keyframes seek{from{transform:rotate(0deg)}to{transform:rotate(40deg)}}
+
+.gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;padding-bottom:6px}
+.gauge-value{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:34px;font-weight:700;color:#fff;letter-spacing:-1px;text-shadow:0 0 30px rgba(0,242,255,.35)}
+.gauge-unit{font-size:11px;color:var(--muted);letter-spacing:1px}
+.gauge-status{font-size:9.5px;color:var(--cyan);letter-spacing:1.6px;font-weight:700;text-transform:uppercase;margin-top:3px}
+
+/* Live speedometer */
+.gauge-wrap.live .gauge-fill{transition:stroke-dashoffset .3s linear,stroke .3s}
+.gauge-wrap.download .gauge-fill{stroke:var(--cyan)}
+.gauge-wrap.upload .gauge-fill{stroke:var(--magenta);filter:drop-shadow(0 0 10px rgba(255,0,255,.5))}
+.gauge-wrap.upload .gauge-status{color:var(--magenta)}
+
+/* Primary Button */
+.btn-primary{
+  position:relative;overflow:hidden;width:100%;padding:15px;border:0;border-radius:14px;
+  background:linear-gradient(100deg,#00c2d1,#4f46e5 50%,#c026d3);
+  color:#fff;font-size:13px;font-weight:850;letter-spacing:1px;cursor:pointer;
+  box-shadow:0 10px 34px rgba(0,194,209,.25),0 0 0 1px rgba(255,255,255,.08) inset;
+  margin-top:14px;
+}
+.btn-primary::after{content:"";position:absolute;top:0;left:-60%;width:45%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.2s infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+
+/* Stat Cards */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.stat{
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:14px 10px;
+  text-align:center;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  box-shadow:0 12px 36px rgba(0,0,0,.4);
+}
+.stat-icon{width:30px;height:30px;margin:0 auto 6px;border-radius:9px;display:grid;place-items:center;background:rgba(0,242,255,.08);border:1px solid rgba(0,242,255,.2)}
+.stat-icon svg{width:15px;height:15px;color:var(--cyan)}
+.stat.upload .stat-icon{background:rgba(255,0,255,.08);border-color:rgba(255,0,255,.25)}
+.stat.upload .stat-icon svg{color:var(--magenta)}
+.stat.ping .stat-icon{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.25)}
+.stat.ping .stat-icon svg{color:var(--green)}
+.stat-label{font-size:9px;letter-spacing:1.6px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.stat-value{font-family:'JetBrains Mono',monospace;font-size:25px;font-weight:700;margin-top:5px;color:#fff}
+.stat.download .stat-value{color:var(--cyan);text-shadow:0 0 22px rgba(0,242,255,.35)}
+.stat.upload .stat-value{color:var(--magenta);text-shadow:0 0 22px rgba(255,0,255,.35)}
+.stat.ping .stat-value{color:var(--green);text-shadow:0 0 22px rgba(16,185,129,.35)}
+.stat-unit{font-size:9px;color:var(--dim);margin-top:2px;letter-spacing:1px}
+
+/* Details */
+.detail-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(148,163,184,.08);font-size:12px}
+.detail-row:last-child{border-bottom:0}
+.detail-key{font-size:9.5px;letter-spacing:1.4px;color:var(--muted);text-transform:uppercase;font-weight:700}
+.detail-val{font-size:12px;font-weight:700;color:#fff;text-align:right;overflow-wrap:anywhere}
+
+/* History */
+.history-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.08);font-size:11px}
+.history-row:last-child{border-bottom:0}
+.history-date{color:var(--muted);font-size:10px}
+.history-metrics{font-family:'JetBrains Mono',monospace;font-size:11px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.history-metrics .dl{color:var(--cyan)}
+.history-metrics .ul{color:var(--magenta)}
+.history-metrics .pg{color:var(--green)}
+
+/* Activity bars */
+.activity-bars{display:flex;align-items:flex-end;justify-content:center;gap:28px;height:110px;margin-top:6px}
+.activity-bar{display:flex;flex-direction:column;align-items:center;gap:6px;width:70px}
+.activity-bar .bar-label{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px}
+.activity-bar .bar-shape{width:38px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,var(--cyan),rgba(0,242,255,.15));box-shadow:0 0 18px rgba(0,242,255,.3);transition:height .8s ease}
+.activity-bar.upload .bar-shape{background:linear-gradient(180deg,var(--magenta),rgba(255,0,255,.15));box-shadow:0 0 18px rgba(255,0,255,.3)}
+.activity-bar .bar-value{font-family:'JetBrains Mono',monospace;font-size:11px;color:#fff;font-weight:700}
+
+/* Footer */
+footer{text-align:center;color:var(--dim);font-size:8.5px;letter-spacing:2.4px;margin:26px 0 0;font-weight:700}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:rgba(15,23,42,.95);border:1px solid rgba(0,242,255,.5);color:#fff;padding:11px 18px;border-radius:11px;font-size:12px;font-weight:650;box-shadow:0 12px 40px rgba(0,0,0,.6);z-index:9999;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:520px){
+  .wrap{padding:10px 10px 30px}
+  .brand img{width:40px;height:40px}
+  .brand-name{font-size:18px}
+  .gauge-wrap{width:190px;height:190px}
+  .gauge-value{font-size:34px}
+  .stat-value{font-size:21px}
+  .card{padding:16px 14px}
+}
+.gauge-wrap svg{overflow:visible}
+.gauge-center{bottom:-34px}
+.gauge-wrap{margin-bottom:44px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="/logo.png" alt="DWLINE logo" onerror="this.style.display='none'">
+      <div class="brand-text">
+        <div class="brand-name">DW<span>LINE</span></div>
+        <div class="brand-sub">Net Monitor</div>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">IDLE</span></div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">LIVE SPEED TEST</div>
+    <div class="gauge-wrap">
+      <svg viewBox="0 0 220 220">
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00f2ff"/>
+            <stop offset="50%" stop-color="#6366f1"/>
+            <stop offset="100%" stop-color="#ff00ff"/>
+          </linearGradient>
+        </defs>
+        <circle class="gauge-track" cx="110" cy="110" r="95"/>
+        <circle class="gauge-fill" id="gaugeFill" cx="110" cy="110" r="95"
+                stroke-dasharray="597" stroke-dashoffset="597"/>
+      <line class="tick" x1="190.0" y1="110.0" x2="196.0" y2="110.0"/>
+<text class="tick-num" x="178.0" y="110.0" transform="rotate(-135 178.0 110.0)">0</text>
+<line class="tick" x1="181.3" y1="146.3" x2="186.6" y2="149.0"/>
+<line class="tick" x1="157.0" y1="174.7" x2="160.5" y2="179.6"/>
+<text class="tick-num" x="150.0" y="165.0" transform="rotate(-135 150.0 165.0)">20</text>
+<line class="tick" x1="122.5" y1="189.0" x2="123.5" y2="194.9"/>
+<line class="tick" x1="85.3" y1="186.1" x2="83.4" y2="191.8"/>
+<line class="tick" x1="53.4" y1="166.6" x2="49.2" y2="170.8"/>
+<text class="tick-num" x="61.9" y="158.1" transform="rotate(-135 61.9 158.1)">50</text>
+<line class="tick" x1="33.9" y1="134.7" x2="28.2" y2="136.6"/>
+<line class="tick" x1="31.0" y1="97.5" x2="25.1" y2="96.5"/>
+<line class="tick" x1="45.3" y1="63.0" x2="40.4" y2="59.5"/>
+<text class="tick-num" x="55.0" y="70.0" transform="rotate(-135 55.0 70.0)">80</text>
+<line class="tick" x1="73.7" y1="38.7" x2="71.0" y2="33.4"/>
+<line class="tick" x1="110.0" y1="30.0" x2="110.0" y2="24.0"/>
+<text class="tick-num" x="110.0" y="42.0" transform="rotate(-135 110.0 42.0)">100</text>
+<g id="needle"><polygon points="110,106.5 188,110 110,113.5"/></g><circle class="hub" cx="110" cy="110" r="9"/>
+      </svg>
+      <div class="gauge-center">
+        <div class="gauge-value" id="gaugeValue">--</div>
+        <div class="gauge-unit">Mbps</div>
+        <div class="gauge-status" id="gaugeStatus">READY</div>
+      </div>
+    </div>
+    <button class="btn-primary" id="runBtn">START TEST</button>
+    <div class="stats">
+      <div class="stat download">
+        <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+        <div class="stat-label">Download</div>
+        <div class="stat-value" id="dlValue">--</div>
+        <div class="stat-unit">Mbps</div>
+      </div>
+      <div class="stat upload">
+        <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+        <div class="stat-label">Upload</div>
+        <div class="stat-value" id="ulValue">--</div>
+        <div class="stat-unit">Mbps</div>
+      </div>
+      <div class="stat ping">
+        <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <div class="stat-label">Ping</div>
+        <div class="stat-value" id="pingValue">--</div>
+        <div class="stat-unit">ms</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">NETWORK ACTIVITY</div>
+    <div class="activity-bars">
+      <div class="activity-bar">
+        <div class="bar-value" id="barDlVal">--</div>
+        <div class="bar-shape" id="barDl" style="height:20px"></div>
+        <div class="bar-label">DOWNLOAD</div>
+      </div>
+      <div class="activity-bar upload">
+        <div class="bar-value" id="barUlVal">--</div>
+        <div class="bar-shape" id="barUl" style="height:20px"></div>
+        <div class="bar-label">UPLOAD</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">CONNECTION DETAILS</div>
+    <div class="detail-row"><span class="detail-key">Provider</span><span class="detail-val" id="providerVal">--</span></div>
+    <div class="detail-row"><span class="detail-key">Test Server</span><span class="detail-val" id="serverVal">--</span></div>
+    <div class="detail-row"><span class="detail-key">Your Location</span><span class="detail-val" id="locationVal">--</span></div>
+    <div class="detail-row"><span class="detail-key">Latency</span><span class="detail-val" id="latencyVal">--</span></div>
+    <div class="detail-row"><span class="detail-key">Test Date</span><span class="detail-val" id="dateVal">--</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">TEST HISTORY</div>
+    <div id="historyList"><div style="text-align:center;color:var(--dim);padding:18px;font-size:11px">No history yet.</div></div>
+  </div>
+
+  <footer>DWLINE NET MONITOR · GLASS EDITION</footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+
+const $ = id => document.getElementById(id);
+let busy = false;
+
+function setStatus(message, running = false) {
+  const el = $("statusText");
+  if (el) el.textContent = message;
+  const pill = $("statusPill");
+  if (pill) {
+    pill.classList.toggle("idle", !running && message === "IDLE");
+  }
+}
+
+function showToast(message) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 4500);
+}
+
+function formatDate(value) {
+  if (!value) return "--";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString();
+}
+
+function setNeedle(speed) {
+  const pct = Math.max(0, Math.min(Number(speed || 0) / 100, 1));
+  $("needle").style.transform = "rotate(" + pct * 270 + "deg)";
+}
+
+function showLive(phase, speed) {
+  const wrap = document.querySelector(".gauge-wrap");
+  if (!wrap || (phase !== "download" && phase !== "upload")) return;
+  wrap.classList.remove("testing", "download", "upload");
+  wrap.classList.add("live", phase);
+  const text = Number(speed || 0).toFixed(2);
+  const fill = $("gaugeFill");
+  fill.style.strokeDasharray = "597";
+  fill.style.strokeDashoffset = 597 - 448 * Math.max(0, Math.min(speed / 100, 1));
+  setNeedle(speed);
+  $("gaugeValue").textContent = text;
+  $("gaugeStatus").textContent = phase.toUpperCase();
+  const down = phase === "download";
+  $(down ? "dlValue" : "ulValue").textContent = text;
+  $(down ? "barDlVal" : "barUlVal").textContent = text + " Mbps";
+  $(down ? "barDl" : "barUl").style.height = Math.max(12, Math.min(100, speed)) + "px";
+}
+
+function updateUI(data) {
+  const dl = Number(data.download || 0);
+  const ul = Number(data.upload || 0);
+  const ping = Number(data.ping || 0);
+
+  const value = $("gaugeValue");
+  const fill = $("gaugeFill");
+  const gaugeStatus = $("gaugeStatus");
+  const gaugeWrap = document.querySelector(".gauge-wrap");
+  if (gaugeWrap) gaugeWrap.classList.remove("testing", "live", "download", "upload");
+
+  setNeedle(dl);
+  if (value) value.textContent = dl.toFixed(2);
+  if (fill) {
+    fill.style.strokeDasharray = "597";
+    const pct = Math.max(0, Math.min(dl / 100, 1));
+    fill.style.strokeDashoffset = 597 - 448 * pct;
+  }
+  if (gaugeStatus) gaugeStatus.textContent = "COMPLETE";
+
+  const set = (id, text) => {
+    const el = $(id);
+    if (el) el.textContent = text;
+  };
+
+  set("dlValue", dl.toFixed(2));
+  set("ulValue", ul.toFixed(2));
+  set("pingValue", ping.toFixed(1));
+  set("latencyVal", ping.toFixed(2) + " ms");
+  set("providerVal", data.isp || "--");
+  set("serverVal", data.server || "--");
+  set("locationVal", data.client_country || data.country || "--");
+  set("dateVal", formatDate(data.timestamp));
+
+  const setBar = (barId, valueId, amount) => {
+    const bar = $(barId);
+    const label = $(valueId);
+    if (bar) bar.style.height = Math.max(12, Math.min(100, amount)) + "px";
+    if (label) label.textContent = amount.toFixed(2) + " Mbps";
+  };
+
+  setBar("barDl", "barDlVal", dl);
+  setBar("barUl", "barUlVal", ul);
+  setStatus("COMPLETE");
+}
+
+function addHistory(items) {
+  const list = $("historyList");
+  if (!list) return;
+
+  list.textContent = "";
+  if (!Array.isArray(items) || items.length === 0) {
+    list.textContent = "No tests yet.";
+    return;
+  }
+
+  items.slice(0, 8).forEach(item => {
+    const row = document.createElement("div");
+    row.className = "history-row";
+
+    const date = document.createElement("span");
+    date.textContent = formatDate(item.timestamp);
+
+    const result = document.createElement("strong");
+    result.textContent =
+      Number(item.download || 0).toFixed(2) + " Mbps ↓   " +
+      Number(item.upload || 0).toFixed(2) + " Mbps ↑   " +
+      Number(item.ping || 0).toFixed(1) + " ms";
+
+    row.append(date, result);
+    list.appendChild(row);
+  });
+}
+
+async function loadHistory() {
+  try {
+    const response = await fetch("/api/history", { cache: "no-store" });
+    if (!response.ok) throw new Error("History request failed");
+    addHistory(await response.json());
+  } catch (error) {
+    const list = $("historyList");
+    if (list) list.textContent = "History unavailable.";
+  }
+}
+
+async function runTest() {
+  if (busy) return;
+
+  const button = $("runBtn");
+  if (!button) return;
+
+  busy = true;
+  ["gaugeValue", "dlValue", "ulValue", "pingValue", "barDlVal", "barUlVal"]
+    .forEach(id => { $(id).textContent = "--"; });
+  const gaugeWrap = document.querySelector(".gauge-wrap");
+  if (gaugeWrap) gaugeWrap.classList.add("testing");
+  const gaugeFill = $("gaugeFill");
+  if (gaugeFill) gaugeFill.style.strokeDashoffset = "597";
+  setNeedle(0);
+  button.disabled = true;
+  button.textContent = "TEST RUNNING...";
+
+  const gaugeStatus = $("gaugeStatus");
+  if (gaugeStatus) gaugeStatus.textContent = "TEST RUNNING";
+  setStatus("TEST IN PROGRESS", true);
+
+  try {
+    const response = await fetch("/api/test", {
+      method: "POST",
+      cache: "no-store"
+    });
+
+    let startData = {};
+    try {
+      startData = await response.json();
+    } catch (_) {}
+
+    if (!response.ok) {
+      throw new Error(startData.error || "Could not start speed test");
+    }
+
+    let result = null;
+    const deadline = Date.now() + 260000;
+
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      const statusResponse = await fetch("/api/status", {
+        cache: "no-store"
+      });
+      if (!statusResponse.ok) throw new Error("Status request failed");
+
+      const state = await statusResponse.json();
+
+      if (state.error) throw new Error(state.error);
+      if (state.running) showLive(state.phase, state.live);
+
+      if (!state.running && state.result) {
+        result = state.result;
+        break;
+      }
+
+      if (!state.running && !state.result) {
+        throw new Error("Test ended without a result");
+      }
+    }
+
+    if (!result) throw new Error("Speed test timed out");
+
+    updateUI(result);
+    await loadHistory();
+
+  } catch (error) {
+    if ($("gaugeStatus")) $("gaugeStatus").textContent = "TEST FAILED";
+    setStatus("ERROR");
+    showToast(error.message || "Speed test failed");
+
+  } finally {
+    const gaugeWrap = document.querySelector(".gauge-wrap");
+    if (gaugeWrap) gaugeWrap.classList.remove("testing", "live", "download", "upload");
+    busy = false;
+    button.disabled = false;
+    button.textContent = "RUN AGAIN";
+  }
+}
+
+const runButton = $("runBtn");
+if (runButton) {
+  runButton.addEventListener("click", runTest);
+}
+
+loadHistory();
+
+</script>
+</body></html>'''
+
+def watch(active, count, done):
+    last, last_time = 0, time.monotonic()
+    while not done.wait(0.4):
+        total = sum(sum(count(t)) for t in list(active))
+        now = time.monotonic()
+        test_state["live"] = max(0, total - last) * 8 / (now - last_time) / 1_000_000
+        last, last_time = total, now
+
+
+def measure(module, st, phase, class_name, count):
+    original = getattr(module, class_name)
+    active = []
+
+    class Tracked(original):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            active.append(self)
+
+    done = threading.Event()
+    test_state.update(live=0, phase=phase)
+    setattr(module, class_name, Tracked)
+    watcher = threading.Thread(target=watch, args=(active, count, done), daemon=True)
+    watcher.start()
+    try:
+        getattr(st, phase)()
+    finally:
+        done.set()
+        watcher.join()
+        setattr(module, class_name, original)
+
+
+def collect():
+    try:
+        import speedtest
+        speedtest.Speedtest, speedtest.HTTPDownloader, speedtest.HTTPUploader
+    except (ImportError, AttributeError):
+        # no live values: use the command as before
+        p = subprocess.run(["speedtest", "--json"], capture_output=True,
+                           text=True, timeout=240)
+        if p.returncode != 0:
+            raise RuntimeError((p.stderr or p.stdout or "Speedtest failed")[-700:])
+        raw = p.stdout
+        start, end = raw.find("{"), raw.rfind("}")
+        if start < 0 or end < start:
+            raise RuntimeError("Could not read Speedtest JSON")
+        return json.loads(raw[start:end+1])
+    st = speedtest.Speedtest()
+    st.get_best_server()
+    measure(speedtest, st, "download", "HTTPDownloader", lambda t: t.result or [])
+    measure(speedtest, st, "upload", "HTTPUploader",
+            lambda t: getattr(t.request.data, "total", []))
+    return st.results.dict()
+
+
+def run_speedtest():
+    try:
+        test_state["phase"] = "running"
+        d = collect()
+        if float(d["download"]) <= 0 or float(d["upload"]) <= 0:
+            raise RuntimeError("Test failed: no data measured. Check the connection.")
+        s, c = d.get("server", {}), d.get("client", {})
+        result = {
+            "download": float(d["download"])/1_000_000,
+            "upload": float(d["upload"])/1_000_000,
+            "ping": float(d["ping"]),
+            "server": html.unescape(s.get("sponsor", "")) + " · " + s.get("name", "") +
+                      (s.get("country") and ", " + s.get("country") or ""),
+            "country": s.get("country", ""),
+            "isp": c.get("isp", ""),
+            "client_country": c.get("country", ""),
+            "timestamp": d.get("timestamp", datetime.now().astimezone().isoformat())
+        }
+        try:
+            hist = json.loads(HISTORY.read_text())
+        except Exception:
+            hist = []
+        hist.append(result)
+        HISTORY.write_text(json.dumps(hist[-100:], indent=2))
+        test_state.update(phase="complete", result=result, error=None)
+    except Exception as e:
+        test_state.update(phase="error", error=str(e), result=None)
+    finally:
+        test_state["running"] = False
+        lock.release()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_data(self, code, data, content="application/json"):
+        raw = data.encode() if isinstance(data, str) else data
+        self.send_response(code)
+        self.send_header("Content-Type", content)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            self.send_data(200, PAGE, "text/html; charset=utf-8")
+        elif self.path == "/logo.png":
+            try:
+                self.send_data(200, LOGO.read_bytes(), "image/png")
+            except OSError:
+                self.send_data(404, "Logo not found", "text/plain")
+        elif self.path == "/health":
+            self.send_data(200, '{"ok":true}')
+        elif self.path == "/api/status":
+            self.send_data(200, json.dumps(test_state))
+        elif self.path == "/api/history":
+            try:
+                data = json.loads(HISTORY.read_text())
+            except Exception:
+                data = []
+            self.send_data(200, json.dumps(data[-30:][::-1]))
+        else:
+            self.send_data(404, '{"error":"Not found"}')
+
+    def do_POST(self):
+        if self.path != "/api/test":
+            self.send_data(404, '{"error":"Not found"}')
+            return
+        if not lock.acquire(blocking=False):
+            self.send_data(409, '{"error":"A test is already running"}')
+            return
+        test_state.update(running=True, phase="connecting", live=0, result=None, error=None)
+        try:
+            threading.Thread(target=run_speedtest, daemon=True).start()
+            self.send_data(202, '{"ok":true}')
+        except Exception as e:
+            test_state.update(running=False, phase="error", error=str(e))
+            lock.release()
+            self.send_data(500, json.dumps({"error": str(e)}))
+
+    def log_message(self, *args):
+        pass
+
+try:
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+except OSError as e:
+    print("DWLINE NET MONITOR server:", e)

@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060912">
+<title>DWLINE | Media Center</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#060912;
+  --surface:#0f172a;
+  --surface-2:#111c30;
+  --line:#1e293b;
+  --line-bright:rgba(56,189,248,.45);
+  --cyan:#38bdf8;
+  --violet:#a855f7;
+  --pink:#f472b6;
+  --green:#34d399;
+  --red:#fb7185;
+  --amber:#fbbf24;
+  --text:#f1f5f9;
+  --muted:#94a3b8;
+  --dim:#64748b;
+  --radius:16px;
+  --shadow:0 20px 55px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;min-height:100vh;color:var(--text);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  background:
+    radial-gradient(900px 500px at 50% -15%,rgba(14,116,144,.35),transparent 60%),
+    radial-gradient(700px 450px at 105% 30%,rgba(168,85,247,.14),transparent 50%),
+    var(--bg);
+  overflow-x:hidden;
+  line-height:1.5;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(56,189,248,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(56,189,248,.04) 1px,transparent 1px);
+  background-size:40px 40px;
+  mask-image:radial-gradient(ellipse at 50% 0%,#000 25%,transparent 75%);
+}
+.wrap{width:min(940px,100%);margin:auto;padding:14px 13px 44px}
+
+/* Header */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 2px 14px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo-mark{
+  width:48px;height:48px;border-radius:13px;flex-shrink:0;display:grid;place-items:center;
+  background:linear-gradient(145deg,rgba(56,189,248,.18),rgba(168,85,247,.12));
+  border:1px solid rgba(56,189,248,.35);
+  box-shadow:0 0 26px rgba(56,189,248,.18),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.logo-mark svg{width:30px;height:30px;display:block;filter:drop-shadow(0 0 7px rgba(56,189,248,.5))}
+.brand-text{min-width:0}
+.brand-name{font-size:22px;font-weight:900;letter-spacing:2.4px;line-height:1;color:var(--cyan);text-shadow:0 0 20px rgba(56,189,248,.3)}
+.brand-name span{color:var(--violet);text-shadow:0 0 20px rgba(168,85,247,.3)}
+.brand-sub{margin-top:6px;font-size:8.5px;letter-spacing:3.4px;color:var(--dim);font-weight:700;text-transform:uppercase}
+
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  font-size:10px;font-weight:800;letter-spacing:.5px;
+  color:var(--green);padding:8px 12px;border-radius:999px;
+  border:1px solid rgba(52,211,153,.35);
+  background:rgba(6,42,32,.85);
+  box-shadow:0 0 20px rgba(52,211,153,.1);
+}
+.status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.55}}
+.status-pill.offline{color:var(--red);border-color:rgba(251,113,133,.4);background:rgba(42,16,24,.9)}
+.status-pill.offline .dot{background:var(--red);box-shadow:0 0 10px var(--red)}
+
+/* Nav */
+nav{
+  display:flex;gap:8px;overflow:auto;padding:12px 0 2px;scrollbar-width:none;
+  position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);
+  background:linear-gradient(180deg,rgba(6,9,18,.9),transparent);
+}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;min-width:98px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+
+/* Buttons */
+button{
+  border:1px solid var(--line);
+  background:linear-gradient(145deg,rgba(17,28,48,.95),rgba(10,15,28,.95));
+  color:var(--text);padding:11px 14px;border-radius:12px;
+  font-weight:750;font-family:inherit;font-size:12px;cursor:pointer;
+  transition:border-color .18s,box-shadow .18s,transform .12s,background .18s;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+button svg{flex-shrink:0}
+button:hover{border-color:rgba(56,189,248,.4)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:wait}
+button.active{
+  border-color:var(--cyan);color:var(--cyan);
+  background:linear-gradient(145deg,rgba(8,47,73,.95),rgba(6,20,36,.95));
+  box-shadow:0 0 22px rgba(56,189,248,.15),inset 0 0 0 1px rgba(56,189,248,.12);
+}
+button.primary{
+  position:relative;overflow:hidden;width:100%;padding:15px;border:0;border-radius:14px;
+  background:linear-gradient(100deg,#0ea5e9,#6366f1 50%,#a855f7);
+  color:#fff;font-size:13px;font-weight:850;letter-spacing:.8px;
+  box-shadow:0 10px 34px rgba(14,165,233,.28),0 0 0 1px rgba(255,255,255,.08) inset;
+}
+button.primary::after{
+  content:"";position:absolute;top:0;left:-60%;width:45%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  transform:skewX(-20deg);animation:shine 3.2s infinite;
+}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+
+/* Panels */
+.panel{
+  position:relative;overflow:hidden;
+  background:linear-gradient(155deg,rgba(17,28,48,.88),rgba(10,15,28,.94));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;margin-top:14px;box-shadow:var(--shadow);
+  backdrop-filter:blur(8px);
+}
+.panel::before{
+  content:"";position:absolute;top:0;left:14px;right:14px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(56,189,248,.65),rgba(168,85,247,.55),transparent);
+}
+.eyebrow{font-size:9.5px;letter-spacing:2.2px;color:#7dd3fc;font-weight:850;text-transform:uppercase}
+.hero{
+  background:
+    radial-gradient(600px 220px at 15% 0%,rgba(56,189,248,.12),transparent 60%),
+    radial-gradient(500px 220px at 100% 100%,rgba(168,85,247,.12),transparent 60%),
+    linear-gradient(155deg,rgba(17,28,48,.92),rgba(10,15,28,.95));
+}
+.hero h1{font-size:clamp(22px,5.4vw,30px);margin:6px 0 8px;letter-spacing:-.6px;line-height:1.15}
+.hero p{max-width:640px;font-size:12.5px;color:var(--muted);line-height:1.75;margin:0}
+
+/* Form */
+label{display:block;font-size:10px;color:#a9bbce;margin:16px 0 7px;letter-spacing:.9px;text-transform:uppercase;font-weight:750}
+.input-wrap{position:relative}
+.input-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--dim);pointer-events:none}
+input,select{
+  width:100%;background:#070e1b;border:1px solid #243244;border-radius:12px;
+  color:var(--text);padding:13px;font-size:14px;outline:none;font-family:inherit;
+  transition:border-color .18s,box-shadow .18s;
+}
+.input-wrap input{padding-left:38px}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+select{
+  appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat;background-position:right 13px center;padding-right:38px;
+}
+.urlrow{display:flex;gap:8px}
+.urlrow .input-wrap{min-width:0;flex:1}
+.urlrow button{min-width:118px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+
+/* Preview */
+.preview{
+  display:none;gap:13px;align-items:center;margin-top:14px;
+  background:linear-gradient(145deg,rgba(7,14,27,.95),rgba(6,10,20,.95));
+  padding:11px;border:1px solid var(--line);border-radius:14px;
+}
+.preview img{width:116px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:#111c2b;flex-shrink:0;border:1px solid rgba(56,189,248,.16)}
+.preview-meta{min-width:0}
+.preview strong{font-size:13px;display:block;overflow-wrap:anywhere;line-height:1.35}
+.preview small{
+  display:inline-block;color:var(--muted);font-size:11px;margin-top:6px;
+  background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.16);
+  padding:3px 8px;border-radius:999px;
+}
+
+/* Modes */
+.modegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}
+.mode{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  text-align:center;padding:13px 6px;font-size:10.5px;border-radius:14px;
+}
+.mode svg{width:21px;height:21px;color:var(--cyan);transition:transform .18s,color .18s}
+.mode.active{
+  border-color:var(--cyan);
+  background:linear-gradient(145deg,rgba(8,47,73,.98),rgba(6,20,36,.98));
+  box-shadow:0 0 24px rgba(56,189,248,.18),inset 0 0 0 1px rgba(56,189,248,.14);
+}
+.mode.active svg{transform:scale(1.1)}
+.mode.active[data-kind="audio"] svg{color:var(--violet)}
+.mode.active[data-kind="playlist"] svg{color:var(--green)}
+.mode.active[data-kind="image"] svg{color:var(--pink)}
+
+/* Message */
+.msg{font-size:12px;color:var(--cyan);margin-top:11px;min-height:18px;overflow-wrap:anywhere;line-height:1.5}
+.msg.err{color:var(--red)}
+.hint{font-size:10.5px;color:var(--dim);line-height:1.6;margin:10px 0 0}
+
+/* Jobs */
+.job{padding:14px 0;border-bottom:1px solid rgba(30,41,59,.9);font-size:12px}
+.job:last-child,.file:last-child{border-bottom:0}
+.jobtop,.meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.jobtop b{overflow-wrap:anywhere;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.state{
+  font-size:9px;font-weight:800;letter-spacing:.5px;white-space:nowrap;
+  padding:4px 9px;border-radius:999px;color:var(--cyan);
+  background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.28);
+}
+.state.complete{color:var(--green);background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.3)}
+.state.error{color:var(--red);background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.3)}
+.state.cancelled,.state.interrupted{color:var(--amber);background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.28)}
+.track{height:8px;background:#162033;border-radius:999px;overflow:hidden;margin:10px 0 8px;border:1px solid rgba(56,189,248,.08)}
+.bar{
+  height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);
+  box-shadow:0 0 14px rgba(56,189,248,.4);transition:width .45s ease;
+  position:relative;overflow:hidden;
+}
+.bar::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  animation:barShine 1.6s linear infinite;
+}
+@keyframes barShine{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.meta{font-size:10px;color:var(--muted)}
+.jobmessage{font-size:10.5px;color:#a9bbce;margin-top:7px;overflow-wrap:anywhere;line-height:1.45}
+.cancel{
+  background:rgba(53,29,37,.95);color:var(--red);border:1px solid rgba(113,55,71,.9);
+  padding:6px 11px;border-radius:9px;font-size:10px;display:inline-flex;align-items:center;gap:4px;
+}
+
+/* Files */
+.file{padding:13px 0;border-bottom:1px solid rgba(30,41,59,.9);font-size:12px;overflow-wrap:anywhere}
+.file-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.file a{color:#cceeff;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:7px;min-width:0}
+.file a:hover{color:var(--cyan);text-decoration:underline}
+.file a svg{flex-shrink:0;width:15px;height:15px;color:var(--cyan)}
+.file small{display:block;color:var(--dim);margin-top:5px;font-size:10px}
+.empty{color:var(--muted);text-align:center;padding:28px 10px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.empty svg{width:36px;height:36px;color:var(--dim);opacity:.6}
+
+.hidden{display:none!important}
+footer{text-align:center;color:var(--dim);font-size:9px;letter-spacing:2.4px;margin:28px 0 0;font-weight:700}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.toolbar-actions{display:flex;gap:6px}
+.toolbar button{font-size:10px;padding:8px 11px;display:inline-flex;align-items:center;gap:5px}
+
+/* Toast */
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);
+  background:linear-gradient(145deg,rgba(8,47,73,.98),rgba(6,20,36,.98));
+  border:1px solid rgba(56,189,248,.5);color:var(--text);
+  padding:12px 18px;border-radius:12px;font-size:12.5px;font-weight:650;
+  box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 22px rgba(56,189,248,.12);
+  z-index:9999;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
+  max-width:88vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:520px){
+  .wrap{padding:10px 10px 32px}
+  .logo-mark{width:43px;height:43px;border-radius:11px}
+  .logo-mark svg{width:27px;height:27px}
+  .brand-name{font-size:19px}
+  .status-pill{font-size:9px;padding:6px 9px}
+  .modegrid{grid-template-columns:repeat(2,1fr)}
+  .urlrow{flex-direction:column}
+  .urlrow button{width:100%}
+  .panel{padding:14px}
+  .preview img{width:92px}
+  nav button{padding:10px 11px;font-size:11px;min-width:88px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <div class="brand">
+    <div class="logo-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="grad1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <path d="M6 6h8c5 0 8 3 8 8s-3 8-8 8H6V6z" stroke="url(#grad1)" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M22 10l4 6-4 6" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 24l7 5 7-5" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-name">DW<span>LINE</span></div>
+      <div class="brand-sub">Media Center</div>
+    </div>
+  </div>
+  <div class="status-pill" id="serverStatus"><span class="dot"></span><span id="statusText">CONNECTING</span></div>
+</header>
+
+<nav aria-label="Main navigation">
+  <button class="active" data-tab="home">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    HOME
+  </button>
+  <button data-tab="jobs">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    DOWNLOADS
+  </button>
+  <button data-tab="files">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+    LIBRARY
+  </button>
+  <button data-tab="history">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+    HISTORY
+  </button>
+</nav>
+
+<section id="home">
+  <div class="panel hero">
+    <div class="eyebrow">YOUR MEDIA CONTROL CENTER</div>
+    <h1>One place for your media.</h1>
+    <p>Paste a supported media link, analyze it, choose format and quality, then manage your downloads from one clean workspace.</p>
+  </div>
+
+  <div class="panel">
+    <div class="eyebrow">01 / SOURCE URL</div>
+    <label for="url">MEDIA LINK</label>
+    <div class="urlrow">
+      <div class="input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <input id="url" type="url" inputmode="url" placeholder="https://youtube.com/... or instagram.com/..." autocomplete="url">
+      </div>
+      <button id="analyze">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg>
+        ANALYZE
+      </button>
+    </div>
+
+    <div id="preview" class="preview">
+      <img id="thumb" alt="Media thumbnail">
+      <div class="preview-meta">
+        <strong id="title"></strong>
+        <small id="details"></small>
+      </div>
+    </div>
+
+    <div class="eyebrow" style="margin-top:22px">02 / DOWNLOAD MODE</div>
+    <div class="modegrid">
+      <button class="mode active" data-kind="video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/></svg>
+        VIDEO
+      </button>
+      <button class="mode" data-kind="audio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        MP3 AUDIO
+      </button>
+      <button class="mode" data-kind="playlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+        PLAYLIST
+      </button>
+      <button class="mode" data-kind="image">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        IMAGES
+      </button>
+    </div>
+
+    <div id="qualitybox">
+      <label for="quality">VIDEO QUALITY</label>
+      <select id="quality">
+        <option value="best">Best available</option>
+        <option value="1080">Up to 1080p</option>
+        <option value="720">Up to 720p</option>
+        <option value="480">Up to 480p</option>
+        <option value="360">Up to 360p</option>
+      </select>
+    </div>
+
+    <div style="margin-top:17px">
+      <button class="primary" id="download">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        START DOWNLOAD
+      </button>
+    </div>
+    <div id="message" class="msg" role="status" aria-live="polite"></div>
+    <p class="hint">Download speed depends on connection, format, and source. Fragment acceleration applies only to supported segmented streams.</p>
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div class="eyebrow">LIVE ACTIVITY</div>
+      <button id="refreshHome">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        REFRESH
+      </button>
+    </div>
+    <div id="homejobs" class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      No downloads yet.
+    </div>
+  </div>
+</section>
+
+<section id="jobs" class="hidden">
+  <div class="panel">
+    <div class="toolbar">
+      <div class="eyebrow">DOWNLOAD MANAGER</div>
+      <button id="refreshJobs">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        REFRESH
+      </button>
+    </div>
+    <div id="alljobs" class="empty">Loading...</div>
+  </div>
+</section>
+
+<section id="files" class="hidden">
+  <div class="panel">
+    <div class="toolbar">
+      <div class="eyebrow">LIBRARY / Download/DWLINE</div>
+      <div class="toolbar-actions">
+        <button id="scanFiles">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+          SCAN
+        </button>
+        <button id="refreshFiles">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          REFRESH
+        </button>
+      </div>
+    </div>
+    <div id="fileslist" class="empty">Loading...</div>
+  </div>
+</section>
+
+<section id="history" class="hidden">
+  <div class="panel">
+    <div class="toolbar">
+      <div class="eyebrow">RECENT ACTIVITY</div>
+      <button id="refreshHistory">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        REFRESH
+      </button>
+    </div>
+    <div id="historylist" class="empty">Loading...</div>
+  </div>
+</section>
+
+<footer>DWLINE MEDIA CENTER · LOCAL EDITION</footer>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let kind="video", jobs=[], lastJobsHash="";
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function showToast(msg){
+  const t=$("toast");
+  t.textContent=msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove("show"),2800);
+}
+
+async function getJSON(p){
+  const r=await fetch(p,{cache:"no-store"});
+  const d=await r.json();
+  if(!r.ok) throw Error(d.error||"Request failed");
+  return d;
+}
+async function postJSON(p,d){
+  const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
+  const j=await r.json();
+  if(!r.ok) throw Error(j.error||"Request failed");
+  return j;
+}
+function showMsg(t, isErr){
+  const m=$("message");
+  m.textContent=t||"";
+  m.classList.toggle("err", !!isErr);
+}
+function switchTab(name){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  ["home","jobs","files","history"].forEach(id=>$(id).classList.toggle("hidden",id!==name));
+  if(name==="files") loadFiles();
+  if(name==="history") loadHistory();
+  if(name==="jobs") poll();
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+document.querySelectorAll("[data-kind]").forEach(b=>b.addEventListener("click",()=>{
+  kind=b.dataset.kind;
+  document.querySelectorAll("[data-kind]").forEach(x=>x.classList.toggle("active",x===b));
+  $("qualitybox").classList.toggle("hidden", kind==="audio"||kind==="image");
+}));
+
+$("analyze").addEventListener("click", async ()=>{
+  const url=$("url").value.trim();
+  if(!url) return showMsg("Paste a media link first.", true);
+  const btn=$("analyze");
+  btn.disabled=true;
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ANALYZING...';
+  showMsg("Analyzing source...");
+  try{
+    const d=await postJSON("/api/analyze",{url});
+    $("title").textContent=d.title||"Media";
+    let det="";
+    if(d.uploader) det += d.uploader;
+    if(d.duration) det += (det?" · ":"") + Math.floor(d.duration/60)+" min";
+    $("details").textContent=det||"Media";
+    if(d.thumbnail){
+      $("thumb").src=d.thumbnail;
+      $("preview").style.display="flex";
+    } else {
+      $("preview").style.display="none";
+    }
+    showMsg("Media information loaded.");
+  }catch(e){
+    showMsg(e.message, true);
+  }finally{
+    btn.disabled=false;
+    btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg> ANALYZE';
+  }
+});
+
+$("download").addEventListener("click", async ()=>{
+  const url=$("url").value.trim();
+  if(!url) return showMsg("Paste a media link first.", true);
+  const btn=$("download");
+  btn.disabled=true;
+  btn.innerHTML='ADDING...';
+  try{
+    await postJSON("/api/download",{url,kind,quality:$("quality").value});
+    showMsg("Download added to queue.");
+    showToast("Added to download queue");
+    await poll();
+  }catch(e){
+    showMsg(e.message, true);
+  }finally{
+    btn.disabled=false;
+    btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> START DOWNLOAD';
+  }
+});
+
+function jobCard(j){
+  const p=Math.max(0,Math.min(100,Number(j.progress)||0));
+  const st=String(j.status||"");
+  const active=["queued","running"].includes(st);
+  return `<div class="job">
+    <div class="jobtop">
+      <b>${esc(String(j.kind||"").toUpperCase())} · ${esc(j.id)}</b>
+      <span class="state ${esc(st)}">${esc(st.toUpperCase())}</span>
+      ${active?`<button class="cancel" data-cancel="${esc(j.id)}">✕ CANCEL</button>`:""}
+    </div>
+    <div class="track"><div class="bar" style="width:${p}%"></div></div>
+    <div class="meta">
+      <span>${p.toFixed(1)}% · ${esc(j.speed||"—")}</span>
+      <span>ETA ${esc(j.eta||"—")}</span>
+    </div>
+    <div class="jobmessage">${esc(j.message||"")}</div>
+    ${(j.files||[]).map(f=>`<div class="file"><span style="color:var(--green)">✓</span> ${esc(String(f).split("/").pop())}</div>`).join("")}
+  </div>`;
+}
+function renderJobs(id){
+  const el=$(id);
+  if(!jobs.length){
+    el.innerHTML="<div class=\"empty\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg>No downloads yet.</div>";
+    return;
+  }
+  el.innerHTML=jobs.map(jobCard).join("");
+}
+async function cancelClick(e){
+  const b=e.target.closest("[data-cancel]");
+  if(!b) return;
+  b.disabled=true;
+  b.textContent="...";
+  try{
+    await postJSON("/api/cancel",{id:b.dataset.cancel});
+    showToast("Cancelled");
+    await poll();
+  }catch(err){
+    showMsg(err.message, true);
+    b.disabled=false;
+    b.textContent="✕ CANCEL";
+  }
+}
+$("homejobs").addEventListener("click", cancelClick);
+$("alljobs").addEventListener("click", cancelClick);
+
+async function poll(){
+  try{
+    const next=await getJSON("/api/jobs");
+    const hash=JSON.stringify(next);
+    if(hash===lastJobsHash) return;
+    lastJobsHash=hash;
+    jobs=next;
+    renderJobs("homejobs");
+    renderJobs("alljobs");
+  }catch(e){
+    $("statusText").textContent="OFFLINE";
+    $("serverStatus").classList.add("offline");
+  }
+}
+
+async function loadFiles(){
+  try{
+    const files=await getJSON("/api/files");
+    $("fileslist").innerHTML=files.length
+      ? files.map(f=>`<div class="file"><div class="file-row"><a href="${esc(f.url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>${esc(f.name)}</a></div><small>${esc(f.path)} · ${(Number(f.size||0)/1048576).toFixed(2)} MB</small></div>`).join("")
+      : "<div class=\"empty\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z\"/></svg>Your library is empty.</div>";
+  }catch(e){
+    $("fileslist").innerHTML=`<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+async function loadHistory(){
+  try{
+    const rows=await getJSON("/api/history");
+    $("historylist").innerHTML=rows.length
+      ? rows.map(f=>`<div class="file"><div class="file-row"><span style="color:var(--cyan);font-weight:700">${esc(String(f.kind||"").toUpperCase())}</span><span>${esc(f.name)}</span></div><small>${esc(f.date)} · ${esc(f.status)}</small></div>`).join("")
+      : "<div class=\"empty\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg>No history yet.</div>";
+  }catch(e){
+    $("historylist").innerHTML=`<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+$("refreshHome").onclick=poll;
+$("refreshJobs").onclick=poll;
+$("refreshFiles").onclick=loadFiles;
+$("refreshHistory").onclick=loadHistory;
+$("scanFiles").onclick=async ()=>{
+  try{
+    await postJSON("/api/scan",{});
+    showToast("Media scan triggered");
+  }catch(e){
+    showToast("Scan not available");
+  }
+};
+
+async function checkServer(){
+  try{
+    const h=await getJSON("/health");
+    const online=!!h.ok;
+    $("statusText").textContent=online?"LOCAL SYSTEM · ONLINE":"OFFLINE";
+    $("serverStatus").classList.toggle("offline", !online);
+  }catch(e){
+    $("statusText").textContent="OFFLINE";
+    $("serverStatus").classList.add("offline");
+  }
+}
+
+checkServer();
+poll();
+setInterval(poll, 2000);
+setInterval(checkServer, 10000);
+</script>
+</body>
+</html>

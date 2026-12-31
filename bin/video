@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+
+DEST="$HOME/storage/shared/Download/DWLINE"
+ARCH="$HOME/.config/yt-dlp"
+mkdir -p "$DEST" "$ARCH"
+
+URL="$1"
+
+if [ -z "$URL" ]; then
+    read -r -p "Paste video URL: " URL
+fi
+
+if [ -z "$URL" ]; then
+    echo "No URL provided."
+    exit 1
+fi
+
+echo "========== VIDEO DOWNLOADER =========="
+echo "1) Best quality"
+echo "2) 1080p"
+echo "3) 720p"
+echo "4) 480p"
+echo "5) 360p"
+echo "======================================"
+
+read -r -p "Choose quality: " Q
+
+case "$Q" in
+  1) F="bv*+ba/b" ;;
+  2) F="bv*[height<=1080]+ba/b[height<=1080]" ;;
+  3) F="bv*[height<=720]+ba/b[height<=720]" ;;
+  4) F="bv*[height<=480]+ba/b[height<=480]" ;;
+  5) F="bv*[height<=360]+ba/b[height<=360]" ;;
+  *) echo "Invalid choice"; exit 1 ;;
+esac
+
+PATHFILE=$(mktemp "$ARCH/video-path.XXXXXX")
+
+echo "Starting download..."
+
+if yt-dlp --no-playlist \
+-f "$F" \
+--merge-output-format mp4 \
+--windows-filenames \
+--trim-filenames 180 \
+--no-overwrites \
+--download-archive "$ARCH/video-archive.txt" \
+--print-to-file after_move:filepath "$PATHFILE" \
+-o "$DEST/%(title)s [%(id)s].%(ext)s" \
+"$URL"; then
+
+    echo "======================================"
+    echo "Download completed or already downloaded!"
+
+    FILE=$(tail -n 1 "$PATHFILE")
+
+    if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+        SIZE=$(stat -c %s "$FILE")
+        HUMAN_SIZE=$(awk -v b="$SIZE" 'BEGIN {
+            if (b >= 1073741824)
+                printf "%.2f GB", b/1073741824
+            else
+                printf "%.2f MB", b/1048576
+        }')
+
+        echo "File: $(basename "$FILE")"
+        echo "Size: $HUMAN_SIZE"
+        "$HOME/bin/history-log" "Video" "$FILE" "$URL"
+    else
+        echo "File size unavailable (possibly already in archive)."
+    fi
+
+    echo "Location: DCIM/DWLINE"
+else
+    echo "Download failed. Check the URL or connection."
+fi
+
+rm -f "$PATHFILE"

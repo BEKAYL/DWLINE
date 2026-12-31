@@ -1,0 +1,11 @@
+review/
+*.log
+*.pid
+jobs.json
+net-history.json
+history.log
+Backups/
+restore-staging/
+__pycache__/
+*.pyc
+.env

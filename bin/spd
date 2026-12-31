@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -u
+URL="http://127.0.0.1:8765"
+APP="$HOME/bin/net-monitor"
+LOG_DIR="$HOME/.config/dwline"
+LOG="$LOG_DIR/net-monitor.log"
+PIDFILE="$LOG_DIR/net-monitor.pid"
+PYTHON="$(command -v python || command -v python3 || echo /data/data/com.termux/files/usr/bin/python)"
+
+mkdir -p "$LOG_DIR"
+
+is_online() {
+  curl -sS --max-time 2 "$URL" >/dev/null 2>&1
+}
+
+if is_online; then
+  echo "NET MONITOR already running"
+  command -v termux-open >/dev/null 2>&1 && termux-open "$URL" >/dev/null 2>&1 || echo "Open: $URL"
+  exit 0
+fi
+
+if [[ ! -f "$APP" ]]; then
+  echo "ERROR: $APP not found"
+  exit 1
+fi
+
+if [[ -f "$PIDFILE" ]]; then
+  OLD=$(cat "$PIDFILE" 2>/dev/null || true)
+  if [[ "$OLD" =~ ^[0-9]+$ ]] && kill -0 "$OLD" 2>/dev/null; then
+    echo "ERROR: A process recorded in the PID file is still alive,"
+    echo "but NET MONITOR is not responding on port 8765."
+    echo "For safety, no process was stopped."
+    echo "Inspect PID: $OLD"
+    exit 1
+  else
+    rm -f "$PIDFILE"
+  fi
+fi
+
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock 2>/dev/null || true
+
+nohup "$PYTHON" "$APP" >> "$LOG" 2>&1 </dev/null &
+echo $! > "$PIDFILE"
+
+for _ in $(seq 1 20); do
+  is_online && break
+  sleep 0.5
+done
+
+if is_online; then
+  echo "NET MONITOR online at $URL"
+  command -v termux-open >/dev/null 2>&1 && termux-open "$URL" >/dev/null 2>&1 || echo "Open: $URL"
+else
+  echo "Failed to start. Recent log:"
+  tail -n 25 "$LOG" 2>/dev/null
+  exit 1
+fi

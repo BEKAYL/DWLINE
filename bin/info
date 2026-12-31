@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+
+URL="$1"
+[ -z "$URL" ] && read -r -p "Paste video URL: " URL
+[ -z "$URL" ] && exit 1
+
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+
+echo "Analyzing video..."
+
+if ! yt-dlp -J --no-warnings --no-playlist "$URL" > "$TMP"; then
+    echo "Could not retrieve information."
+    exit 1
+fi
+
+python3 - "$TMP" <<'PY'
+import json, sys
+
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+
+def size(n):
+    if n is None:
+        return "Unknown"
+    return f"{n/1048576:.1f} MB" if n < 1073741824 else f"{n/1073741824:.2f} GB"
+
+formats = data.get("formats", [])
+audio = [
+    x.get("filesize") or x.get("filesize_approx")
+    for x in formats
+    if x.get("vcodec") == "none" and x.get("acodec") != "none"
+    and x.get("protocol") != "m3u8_native"
+]
+audio = [x for x in audio if x]
+audio_size = max(audio) if audio else 0
+
+print("\n========== VIDEO SIZES ==========")
+print("Audio added:", size(audio_size) if audio_size else "Unknown")
+print("---------------------------------")
+print(f"{'QUALITY':<10} {'TOTAL SIZE'}")
+print("---------------------------------")
+
+groups = {}
+for x in formats:
+    h = x.get("height")
+    n = x.get("filesize") or x.get("filesize_approx")
+    if (h and x.get("vcodec") != "none" and n
+        and x.get("protocol") != "m3u8_native"):
+        groups.setdefault(h, []).append(n + audio_size)
+
+for h in sorted(groups, reverse=True):
+    values = groups[h]
+    low, high = min(values), max(values)
+    result = size(low) if low == high else f"{size(low)} - {size(high)}"
+    print(f"{h}p{'':<7} {result}")
+
+print("---------------------------------")
+print("Sizes are estimates; actual download may vary.")
+PY

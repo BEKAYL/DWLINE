@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+BIN="$HOME/bin"
+CFG="$HOME/.config/dwline"
+STAMP=$(date '+%Y-%m-%d_%H-%M-%S')
+BACKUP="$CFG/history-setup-backup-$STAMP"
+
+FILES=(video mp3 playlist pic menu)
+
+mkdir -p "$BACKUP"
+
+for f in "${FILES[@]}"; do
+    cp -a "$BIN/$f" "$BACKUP/$f"
+done
+
+rollback() {
+    STATUS=$?
+    if [ "$STATUS" -ne 0 ]; then
+        echo
+        echo "SETUP FAILED — RESTORING ORIGINAL FILES..."
+        for f in "${FILES[@]}"; do
+            cp -a "$BACKUP/$f" "$BIN/$f"
+        done
+        echo "ROLLBACK COMPLETED."
+        echo "Backup: $BACKUP"
+    fi
+}
+trap rollback EXIT
+
+[ -x "$BIN/history-log" ]
+[ -x "$BIN/history" ]
+
+python - <<'PY'
+from pathlib import Path
+import sys
+
+home = Path.home()
+bin_dir = home / "bin"
+
+def patch(name, transform):
+    p = bin_dir / name
+    original = p.read_text()
+    updated = transform(original)
+    if updated != original:
+        p.write_text(updated)
+        print(f"{name}: UPDATED")
+    else:
+        print(f"{name}: ALREADY CONFIGURED")
+
+def video(s):
+    if '"$HOME/bin/history-log" "Video" "$FILE" "$URL"' not in s:
+        raise RuntimeError("Video logger missing; refusing unsafe patch.")
+    return s
+
+def mp3(s):
+    if '--print-to-file after_move:filepath "$PATHFILE"' not in s:
+        raise RuntimeError("MP3 path tracking missing.")
+    if '"$HOME/bin/history-log" "MP3" "$FILE" "$URL"' not in s:
+        raise RuntimeError("MP3 logger missing.")
+
+    line = 'PATHFILE=$(mktemp "$ARCH/mp3-path.XXXXXX")\n'
+    s = s.replace(line, "", 1)
+    marker = '    echo "No URL provided."\n    exit 1\nfi\n'
+    if marker not in s:
+        raise RuntimeError("MP3 URL validation marker missing.")
+    s = s.replace(marker, marker + '\n' + line, 1)
+    return s
+
+def playlist(s):
+    if '--print-to-file after_move:filepath "$PATHFILE"' in s:
+        return s
+
+    marker = 'mkdir -p "$DEST" "$ARCH"\n'
+    if s.count(marker) != 1:
+        raise RuntimeError("Playlist setup marker missing.")
+    s = s.replace(marker, marker + 'PATHFILE=$(mktemp "$ARCH/playlist-path.XXXXXX")\n', 1)
+
+    start = s.index('yt-dlp --yes-playlist')
+    end = s.index('\necho\n', start)
+    command = s[start:end]
+
+    archive = '--download-archive "$ARCH/playlist-archive.txt" \\\n'
+    if archive not in command:
+        raise RuntimeError("Playlist archive marker missing.")
+    command = command.replace(
+        archive,
+        archive + '--print-to-file after_move:filepath "$PATHFILE" \\\n',
+        1
+    )
+
+    replacement = '''if ''' + command + '''; then
+    while IFS= read -r FILE; do
+        [ -f "$FILE" ] && "$HOME/bin/history-log" "Playlist" "$FILE" "$URL"
+    done < "$PATHFILE"
+    echo "Playlist process finished. Location: Download/DWLINE"
+else
+    echo "Playlist download failed."
+fi
+rm -f "$PATHFILE"'''
+
+    s = s[:start] + replacement + s[end:]
+    return s
+
+def pic(s):
+    if 'HISTORY_IMAGE_SNAPSHOT' in s:
+        return s
+
+    marker = 'if gallery-dl \\\n'
+    if s.count(marker) != 1:
+        raise RuntimeError("Image downloader marker missing.")
+
+    snapshot = '''BEFORE=$(mktemp)
+find "$DEST" -type f -print0 | sort -z > "$BEFORE"
+
+'''
+    s = s.replace(marker, snapshot + marker, 1)
+
+    marker = '    echo "Location: Download/DWLINE"\n'
+    if s.count(marker) != 1:
+        raise RuntimeError("Image success marker missing.")
+
+    tracking = '''    # HISTORY_IMAGE_SNAPSHOT
+    while IFS= read -r -d '' FILE; do
+        "$HOME/bin/history-log" "Image" "$FILE" "$URL"
+    done < <(
+        find "$DEST" -type f -print0 | sort -z |
+        python3 -c '
+import sys
+before = set(open(sys.argv[1], "rb").read().split(b"\\\\0"))
+after = set(sys.stdin.buffer.read().split(b"\\\\0"))
+new = sorted(after - before - {b""})
+sys.stdout.buffer.write(b"\\\\0".join(new) + (b"\\\\0" if new else b""))
+' "$BEFORE"
+    )
+'''
+    s = s.replace(marker, marker + tracking, 1)
+    s = s.rstrip() + '\nrm -f "$BEFORE"\n'
+    return s
+
+def menu(s):
+    if '13  📜  Download History' not in s:
+        marker = '    echo -e "  │  12  📤  Share Files              │"\n'
+        if s.count(marker) != 1:
+            raise RuntimeError("Menu option 12 marker missing.")
+        s = s.replace(
+            marker,
+            marker + '    echo -e "  │  13  📜  Download History        │"\n',
+            1
+        )
+
+    if '13) "$HOME/bin/history" ;;' not in s:
+        marker = '        12) "$HOME/bin/share" ;;\n'
+        if s.count(marker) != 1:
+            raise RuntimeError("Menu share case marker missing.")
+        s = s.replace(
+            marker,
+            marker + '        13) "$HOME/bin/history" ;;\n',
+            1
+        )
+    return s
+
+patch("video", video)
+patch("mp3", mp3)
+patch("playlist", playlist)
+patch("pic", pic)
+patch("menu", menu)
+
+PY
+
+for f in "${FILES[@]}"; do
+    bash -n "$BIN/$f"
+    echo "$f : SYNTAX OK"
+done
+
+bash -n "$BIN/history"
+bash -n "$BIN/history-log"
+
+chmod +x "$BIN/history" "$BIN/history-log"
+
+echo
+echo "======================================"
+echo "       DWLINE HISTORY SETUP"
+echo "======================================"
+echo "ALL CHECKS PASSED"
+echo "Video / MP3 / Playlist / Images"
+echo "Batch uses Video automatically"
+echo "Menu option 13 added"
+echo
+echo "Backup: $BACKUP"
+echo "======================================"
+
+trap - EXIT

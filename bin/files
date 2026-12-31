@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+DEST="$HOME/storage/shared/Download/DWLINE"
+mkdir -p "$DEST"
+
+while true; do
+    clear
+    echo "======= DOWNLOAD MANAGER ======="
+    echo "Folder: Download/DWLINE"
+    echo
+    FILES=()
+    while IFS= read -r -d '' F; do FILES+=("$F"); done < <(find "$DEST" -maxdepth 2 -type f -print0)
+
+    if [ ${#FILES[@]} -eq 0 ]; then
+        echo "No downloaded files found."
+    else
+        for i in "${!FILES[@]}"; do
+            SIZE=$(du -h "${FILES[$i]}" | cut -f1)
+            printf "%d) %s (%s)\n" "$((i+1))" "$(basename "${FILES[$i]}")" "$SIZE"
+        done
+    fi
+
+    echo
+    echo "D) Delete a file"
+    echo "R) Refresh"
+    echo "0) Back"
+    read -r -p "Choose: " C
+
+    case "$C" in
+        0) break ;;
+        [Rr]) continue ;;
+        [Dd])
+            [ ${#FILES[@]} -eq 0 ] && { read -r -p "Press Enter..."; continue; }
+            read -r -p "Enter file number to delete: " N
+            if [[ "$N" =~ ^[0-9]+$ ]] && [ "$N" -ge 1 ] && [ "$N" -le "${#FILES[@]}" ]; then
+                read -r -p "Confirm deletion? (y/N): " OK
+                if [[ "$OK" == "y" || "$OK" == "Y" ]]; then
+                    rm -- "${FILES[$((N-1))]}"
+                    echo "File deleted."
+                else
+                    echo "Cancelled."
+                fi
+            else
+                echo "Invalid number."
+            fi
+            read -r -p "Press Enter..."
+            ;;
+        *) echo "Invalid choice."; sleep 1 ;;
+    esac
+done

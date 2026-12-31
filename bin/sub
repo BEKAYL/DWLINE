@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+DEST="$HOME/storage/shared/Download/DWLINE"
+ARCH="$HOME/.config/yt-dlp"
+mkdir -p "$DEST" "$ARCH"
+
+read -r -p "Paste video URL: " URL
+[ -z "$URL" ] && { echo "No URL provided."; exit 1; }
+
+read -r -p "Subtitle language (e.g. ar, en, de, fr): " LANG
+[ -z "$LANG" ] && LANG="en"
+
+echo "Downloading subtitles..."
+yt-dlp --no-playlist --skip-download \
+--write-subs --write-auto-subs \
+--sub-langs "$LANG" --sub-format "srt/best" --convert-subs srt \
+--windows-filenames --trim-filenames 180 \
+--download-archive "$ARCH/subtitles-archive.txt" \
+-o "$DEST/%(title)s [%(id)s].%(ext)s" "$URL"
+
+echo
+echo "Subtitle process finished. Location: Download/DWLINE"

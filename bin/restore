@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+STAGE="$HOME/restore-staging"
+DEST="$HOME/storage/shared/Download/DWLINE/Backups"
+DATE=$(date +%Y-%m-%d_%H-%M-%S)
+SAFETY="$DEST/BEFORE_RESTORE_$DATE.tar.gz"
+
+SCRIPTS=(menu video mp3 pic playlist sub info files batch check backup restore share history history-log history-setup dwweb spd net-monitor)
+READY=()
+
+echo "========== DWLINE SAFE RESTORE =========="
+
+if [ ! -d "$STAGE/bin" ]; then
+    echo "ERROR: Missing $STAGE/bin"
+    exit 1
+fi
+
+for f in "${SCRIPTS[@]}"; do
+    [ ! -f "$STAGE/bin/$f" ] || READY+=("$f")
+done
+
+if [ "${#READY[@]}" -eq 0 ] && [ ! -d "$STAGE/.config/dwline" ]; then
+    echo "ERROR: No recognized DWLINE files found in restore-staging."
+    exit 1
+fi
+
+echo
+echo "Recognized scripts:"
+printf '  %s\n' "${READY[@]}"
+[ ! -d "$STAGE/.config/dwline" ] || echo "  .config/dwline/"
+echo
+echo "This restores only recognized DWLINE scripts and DWLINE config."
+echo "It will NOT replace .bashrc or unrelated files in ~/bin."
+echo "Existing DWLINE config files with matching names may be overwritten."
+echo
+read -r -p 'Type RESTORE to continue: ' ANSWER
+
+if [ "$ANSWER" != "RESTORE" ]; then
+    echo "Cancelled. No files changed."
+    exit 0
+fi
+
+mkdir -p "$DEST" "$HOME/bin" "$HOME/.config/dwline"
+
+CURRENT=()
+for f in "${SCRIPTS[@]}"; do
+    [ ! -f "$HOME/bin/$f" ] || CURRENT+=("bin/$f")
+done
+[ ! -d "$HOME/.config/dwline" ] || CURRENT+=(".config/dwline")
+
+if [ "${#CURRENT[@]}" -gt 0 ]; then
+    echo "Creating safety backup..."
+    tar -czf "$SAFETY" -C "$HOME" "${CURRENT[@]}"
+    tar -tzf "$SAFETY" >/dev/null
+    echo "Safety backup verified: $SAFETY"
+fi
+
+for f in "${READY[@]}"; do
+    install -m 755 "$STAGE/bin/$f" "$HOME/bin/$f"
+done
+
+if [ -d "$STAGE/.config/dwline" ]; then
+    cp -a "$STAGE/.config/dwline/." "$HOME/.config/dwline/"
+fi
+
+echo
+echo "DWLINE RESTORE COMPLETED."
+echo "Unrelated scripts and .bashrc were not changed."
