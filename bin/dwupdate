@@ -1,0 +1,13 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+
+REPO="$HOME/DWLINE"
+
+if [ ! -d "$REPO/.git" ]; then
+    echo "DWLINE repository not found at $REPO"
+    echo "Expected installation folder: ~/DWLINE"
+    exit 1
+fi
+
+git -C "$REPO" pull --ff-only
+bash "$REPO/install.sh"

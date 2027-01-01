@@ -1,22 +1,27 @@
 # DWLINE
 
-A Termux toolkit containing:
-
+Termux toolkit:
 - Terminal Downloader
-- DWLINE Web interface (127.0.0.1:8766)
+- DWLINE WEB (127.0.0.1:8766)
 - NET MONITOR (127.0.0.1:8765)
 
-## Installation
+## Install
 
-Clone this repository, enter its directory, then run:
+Install Termux, then run:
 
-    bash install.sh
+    pkg update -y
+    pkg install -y git
+    git clone https://github.com/BEKAYL/DWLINE.git ~/DWLINE
+    bash ~/DWLINE/install.sh
 
-## Requirements
+Grant Android storage permission when requested.
 
-Android + Termux. The installer installs the required packages.
+## Commands
 
-## Notes
+    menu
+    dwweb
+    spd
+    dwupdate
 
-User settings, download history, logs, and backups are not included in this repository.
-The bundled speedtest.py retains its Apache License 2.0 notice.
+Downloads are stored in Download/DWLINE.
+User settings and histories remain on each device.
