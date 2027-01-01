@@ -14,7 +14,39 @@ for f in bin/menu bin/dwweb bin/spd bin/net-monitor \
 done
 
 pkg update -y
-pkg install -y python python-pip python-yt-dlp ffmpeg deno curl git termux-tools
+pkg install -y python python-pip ffmpeg deno curl git termux-tools figlet
+
+echo
+echo "Installing DWLINE welcome screen..."
+
+if ! grep -Fq '# >>> DWLINE WELCOME >>>' "$HOME/.bashrc" 2>/dev/null; then
+    cat >> "$HOME/.bashrc" <<'DWLINE_BASHRC'
+
+# >>> DWLINE WELCOME >>>
+printf '\n'
+printf '\033[1;35m'
+figlet -f slant DWLINE
+printf '\033[0m'
+printf '\033[1;36m'
+echo "       ═══════════════════════════"
+printf '\033[1;32m'
+echo "          CYBER DOWNLOAD SYSTEM"
+printf '\033[1;36m'
+echo "       ═══════════════════════════"
+printf '\033[1;33m'
+echo "          SYSTEM ONLINE  •  READY"
+printf '\033[0m'
+printf '\n'
+# <<< DWLINE WELCOME <<<
+DWLINE_BASHRC
+else
+    echo "DWLINE welcome screen already installed."
+fi
+
+
+echo
+echo "Installing/updating yt-dlp using pip..."
+python -m pip install --upgrade "yt-dlp[default]"
 
 echo
 echo "Requesting Android storage permission..."
