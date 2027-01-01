@@ -66,11 +66,12 @@ if yt-dlp --no-playlist \
         echo "File: $(basename "$FILE")"
         echo "Size: $HUMAN_SIZE"
         "$HOME/bin/history-log" "Video" "$FILE" "$URL"
+        "$HOME/bin/dwmedia-scan" "$FILE"
     else
         echo "File size unavailable (possibly already in archive)."
     fi
 
-    echo "Location: DCIM/DWLINE"
+    echo "Location: Download/DWLINE"
 else
     echo "Download failed. Check the URL or connection."
 fi

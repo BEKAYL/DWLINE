@@ -16,27 +16,25 @@ STATE = CONFIG / "jobs.json"
 PORT = int(os.environ.get("DWLINE_PORT", "8766"))
 
 def _trigger_mediascan(target=None):
-    """Tell Android to rescan storage so Gallery/Files see new files."""
-    paths = [DEST] if target is None else [target]
-    scanned = False
+    """Ask Android to index a specific new file, or scan DEST recursively."""
+    scanner = shutil.which("termux-media-scan")
+    if not scanner:
+        return False
+
+    path = Path(target) if target is not None else DEST
+    if not path.exists():
+        return False
+
+    args = [scanner]
+    if path.is_dir():
+        args.append("-r")
+    args.append(str(path))
+
     try:
-        r = subprocess.run(["termux-media-scan", "-r", str(DEST)],
-                           capture_output=True, timeout=15)
-        if r.returncode == 0:
-            scanned = True
-    except Exception:
-        pass
-    try:
-        for f in paths:
-            subprocess.run(
-                ["am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-                 "-d", "file://" + str(f)],
-                capture_output=True, timeout=5
-            )
-            scanned = True
-    except Exception:
-        pass
-    return scanned
+        result = subprocess.run(args, capture_output=True, timeout=30)
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 import sys
@@ -219,12 +217,14 @@ def worker():
                     files = [Path(s.strip()) for s in pf.read_text().splitlines() if s.strip()]
                 except OSError: files = []
             files = [p for p in files if p.is_file()]
-            for f in files: record_history(kind, f, "SUCCESS", job["url"])
+            for f in files:
+                record_history(kind, f, "SUCCESS", job["url"])
+            if code == 0:
+                for f in files:
+                    _trigger_mediascan(f)
             with _lock:
                 cur = _jobs.get(jid, {})
                 if code == 0:
-                    try: _trigger_mediascan()
-                    except Exception: pass
                     cur.update(status="complete", progress=100,
                               message=("Done: " + str(len(files)) + " file(s).") if files else "Already downloaded or skipped.",
                               files=[str(p) for p in files], count=len(files))

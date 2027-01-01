@@ -7,14 +7,14 @@ VENV="$HOME/.local/share/dwline/gallery-venv"
 
 echo "========== DWLINE INSTALLER =========="
 
-for f in bin/menu bin/dwweb bin/spd bin/net-monitor \
+for f in bin/menu bin/dwweb bin/spd bin/net-monitor bin/dwmedia-scan \
          dwline-web/app.py dwline-web/index.html \
-         assets/speedtest/speedtest.py assets/dwline-logo.png; do
+         assets/speedtest/speedtest.py assets/dwline-logo.webp; do
     [ -f "$ROOT/$f" ] || { echo "Missing file: $f"; exit 1; }
 done
 
 pkg update -y
-pkg install -y python python-pip ffmpeg deno curl git termux-tools figlet
+pkg install -y python python-pip ffmpeg deno curl git termux-tools termux-api figlet
 
 echo
 echo "Installing DWLINE welcome screen..."
@@ -51,6 +51,17 @@ python -m pip install --upgrade "yt-dlp[default]"
 echo
 echo "Requesting Android storage permission..."
 termux-setup-storage
+
+echo
+if pm list packages 2>/dev/null | grep -q '^package:com.termux.api$'; then
+    echo "[OK] Termux:API Android app detected."
+else
+    echo "[NOTICE] Termux:API Android app is not installed."
+    echo "Media scanning may not work until you install the companion app."
+    echo "Install it from the same source as your Termux app:"
+    echo "https://f-droid.org/packages/com.termux.api/"
+fi
+
 mkdir -p "$HOME/storage/shared/Download/DWLINE"
 
 echo "Preparing gallery-dl isolated environment..."
@@ -65,7 +76,7 @@ cp -f "$ROOT"/bin/* "$HOME/bin/"
 cp -f "$ROOT"/dwline-web/* "$HOME/dwline-web/"
 cp -f "$ROOT/assets/speedtest/speedtest.py" \
       "$HOME/.config/dwline/lib/speedtest.py"
-cp -f "$ROOT/assets/dwline-logo.png" "$HOME/dwline-logo.png"
+cp -f "$ROOT/assets/dwline-logo.webp" "$HOME/dwline-logo.webp"
 
 chmod 755 "$HOME/bin/"*
 

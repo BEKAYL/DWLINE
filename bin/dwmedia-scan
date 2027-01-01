@@ -1,0 +1,12 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# DWLINE: request Android to index newly downloaded media files.
+set +e
+
+command -v termux-media-scan >/dev/null 2>&1 || exit 0
+
+for FILE in "$@"; do
+    [ -f "$FILE" ] || continue
+    termux-media-scan "$FILE" >/dev/null 2>&1
+done
+
+exit 0

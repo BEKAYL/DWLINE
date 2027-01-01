@@ -31,7 +31,10 @@ if yt-dlp --no-playlist \
     echo "MP3 completed or already downloaded!"
     echo "Saved in: Download/DWLINE"
     while IFS= read -r FILE; do
-        [ -f "$FILE" ] && "$HOME/bin/history-log" "MP3" "$FILE" "$URL"
+        if [ -f "$FILE" ]; then
+            "$HOME/bin/history-log" "MP3" "$FILE" "$URL"
+            "$HOME/bin/dwmedia-scan" "$FILE"
+        fi
     done < "$PATHFILE"
 else
     echo "Audio download failed."

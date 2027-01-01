@@ -8,7 +8,7 @@ import sys; sys.path.insert(0, str(Path.home() / ".config/dwline/lib"))
 HOST, PORT = "127.0.0.1", 8765
 CFG = Path.home() / ".config/dwline"
 HISTORY = CFG / "net-history.json"
-LOGO = Path.home() / "dwline-logo.png"
+LOGO = Path.home() / "dwline-logo.webp"
 CFG.mkdir(parents=True, exist_ok=True)
 lock = threading.Lock()
 test_state = {"running": False, "phase": "idle", "result": None, "error": None}
@@ -197,7 +197,7 @@ footer{text-align:center;color:var(--dim);font-size:8.5px;letter-spacing:2.4px;m
 <div class="wrap">
   <header>
     <div class="brand">
-      <img src="/logo.png" alt="DWLINE logo" onerror="this.style.display='none'">
+      <img src="/logo.webp" alt="DWLINE logo" onerror="this.style.display='none'">
       <div class="brand-text">
         <div class="brand-name">DW<span>LINE</span></div>
         <div class="brand-sub">Net Monitor</div>
@@ -629,9 +629,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             self.send_data(200, PAGE, "text/html; charset=utf-8")
-        elif self.path == "/logo.png":
+        elif self.path == "/logo.webp":
             try:
-                self.send_data(200, LOGO.read_bytes(), "image/png")
+                self.send_data(200, LOGO.read_bytes(), "image/webp")
             except OSError:
                 self.send_data(404, "Logo not found", "text/plain")
         elif self.path == "/health":

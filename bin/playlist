@@ -31,7 +31,10 @@ if yt-dlp --yes-playlist -f "$F" --merge-output-format mp4 \
 -o "$DEST/%(playlist_title)s/%(title)s [%(id)s].%(ext)s" "$URL"; then
 
     while IFS= read -r FILE; do
-        [ -f "$FILE" ] && "$HOME/bin/history-log" "Playlist" "$FILE" "$URL"
+        if [ -f "$FILE" ]; then
+            "$HOME/bin/history-log" "Playlist" "$FILE" "$URL"
+            "$HOME/bin/dwmedia-scan" "$FILE"
+        fi
     done < "$PATHFILE"
 
     echo
