@@ -161,83 +161,199 @@ def kill_proc(p):
             try: p.kill()
             except Exception: pass
 
+
+VIDEO_EXTS = {".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi"}
+
+def _video_valid(path):
+    path = Path(path)
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe or not path.is_file() or path.suffix.lower() not in VIDEO_EXTS:
+        return False
+    try:
+        result = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=20
+        )
+        return result.returncode == 0 and "video" in result.stdout.lower()
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+def _video_files():
+    if not DEST.exists():
+        return set()
+    return {str(p) for p in DEST.rglob("*")
+            if p.is_file() and p.suffix.lower() in VIDEO_EXTS}
+
+def _is_instagram(url):
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "instagram.com" or host.endswith(".instagram.com")
+
+def _run_gallery_fallback(jid, job, ev):
+    cmd = ["gallery-dl", "--directory", str(DEST),
+           "--no-mtime", "--no-part", job["url"]]
+    proc = subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", bufsize=1,
+        start_new_session=True
+    )
+    with _lock:
+        _procs[jid] = proc
+    last_line = ""
+    try:
+        assert proc.stdout is not None
+        for raw in proc.stdout:
+            line = raw.strip()
+            if not line:
+                continue
+            last_line = line[-180:]
+            if ev.is_set():
+                kill_proc(proc)
+                break
+            update_job(jid, message="gallery-dl: " + last_line)
+        code = proc.wait()
+    finally:
+        with _lock:
+            _procs.pop(jid, None)
+    return code, last_line
+
 def worker():
     while True:
         jid = _queue.get()
         try:
             with _lock:
                 job = _jobs.get(jid)
-                if not job or job.get("status") == "cancelled": continue
-                job["status"] = "running"; job["message"] = "Starting..."
+                if not job or job.get("status") == "cancelled":
+                    continue
+                job["status"] = "running"
+                job["message"] = "Starting..."
                 _save()
                 ev = _cancel.setdefault(jid, threading.Event())
+
             kind = job["kind"]
             pf = CONFIG / f"{jid}.paths"
             pf.unlink(missing_ok=True)
             before = {str(p) for p in DEST.rglob("*") if p.is_file()} if kind == "image" else set()
             cmd = build_cmd(job, pf)
+
             try:
-                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, encoding="utf-8", errors="replace", bufsize=1,
-                                       start_new_session=True)
-                with _lock: _procs[jid] = proc
+                proc = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, encoding="utf-8", errors="replace", bufsize=1,
+                    start_new_session=True
+                )
+                with _lock:
+                    _procs[jid] = proc
                 assert proc.stdout is not None
                 last_save = time.monotonic()
                 for raw in proc.stdout:
                     line = raw.replace("\r", "").strip()
-                    if not line: continue
-                    if ev.is_set(): kill_proc(proc); break
+                    if not line:
+                        continue
+                    if ev.is_set():
+                        kill_proc(proc)
+                        break
                     if line.startswith("DWLINE|"):
                         bits = line.split("|", 3)
                         upd = {"message": "Downloading..."}
                         if len(bits) > 1:
-                            p = pct(bits[1])
-                            if p is not None: upd["progress"] = p
-                        if len(bits) > 2 and bits[2]: upd["speed"] = bits[2]
-                        if len(bits) > 3 and bits[3]: upd["eta"] = bits[3]
-                        if "progress" not in upd and "Downloading" not in upd.get("message",""):
-                            upd["message"] = "Downloading..."
+                            value = pct(bits[1])
+                            if value is not None:
+                                upd["progress"] = value
+                        if len(bits) > 2 and bits[2]:
+                            upd["speed"] = bits[2]
+                        if len(bits) > 3 and bits[3]:
+                            upd["eta"] = bits[3]
                         with _lock:
                             if jid in _jobs:
                                 _jobs[jid].update(upd)
                                 if time.monotonic() - last_save >= 2:
-                                    _save(); last_save = time.monotonic()
+                                    _save()
+                                    last_save = time.monotonic()
                     else:
                         update_job(jid, message=line[-180:])
                 code = proc.wait()
             finally:
-                with _lock: _procs.pop(jid, None)
+                with _lock:
+                    _procs.pop(jid, None)
+
             if ev.is_set():
                 update_job(jid, status="cancelled", message="Cancelled.")
                 continue
+
             if kind == "image":
-                files = [Path(s) for s in {str(p) for p in DEST.rglob("*") if p.is_file()} - before]
+                files = [Path(x) for x in
+                         ({str(p) for p in DEST.rglob("*") if p.is_file()} - before)]
             else:
                 try:
-                    files = [Path(s.strip()) for s in pf.read_text().splitlines() if s.strip()]
-                except OSError: files = []
-            files = [p for p in files if p.is_file()]
+                    files = [Path(x.strip()) for x in pf.read_text().splitlines() if x.strip()]
+                except OSError:
+                    files = []
+
+            files = [f for f in files if f.is_file()]
+
+            if kind == "video":
+                files = [f for f in files if _video_valid(f)]
+
+                if code != 0 and not files and _is_instagram(job["url"]):
+                    update_job(jid, message="yt-dlp failed. Trying gallery-dl...")
+                    before_fallback = _video_files()
+                    fallback_code, fallback_last = _run_gallery_fallback(jid, job, ev)
+
+                    if ev.is_set():
+                        update_job(jid, status="cancelled", message="Cancelled.")
+                        continue
+
+                    new_videos = _video_files() - before_fallback
+                    fallback_files = [Path(x) for x in new_videos if _video_valid(x)]
+
+                    if fallback_files:
+                        files = fallback_files
+                        code = 0
+                    else:
+                        detail = fallback_last or "No valid video was produced."
+                        update_job(
+                            jid, status="error",
+                            message=f"yt-dlp failed; gallery-dl failed (exit {fallback_code}): {detail}",
+                            files=[], count=0
+                        )
+                        pf.unlink(missing_ok=True)
+                        continue
+
+                elif code != 0 and files:
+                    code = 0
+
             for f in files:
                 record_history(kind, f, "SUCCESS", job["url"])
+
             if code == 0:
                 for f in files:
                     _trigger_mediascan(f)
+
             with _lock:
                 cur = _jobs.get(jid, {})
                 if code == 0:
-                    cur.update(status="complete", progress=100,
-                              message=("Done: " + str(len(files)) + " file(s).") if files else "Already downloaded or skipped.",
-                              files=[str(p) for p in files], count=len(files))
+                    cur.update(
+                        status="complete", progress=100,
+                        message=("Done: " + str(len(files)) + " file(s).")
+                                 if files else "Already downloaded or skipped.",
+                        files=[str(f) for f in files], count=len(files)
+                    )
                 else:
-                    cur.update(status="error",
-                              message=f"Failed: {str(cur.get('message',''))[-170:]}",
-                              files=[str(p) for p in files], count=len(files))
+                    cur.update(
+                        status="error",
+                        message=f"Failed: {str(cur.get('message', ''))[-170:]}",
+                        files=[str(f) for f in files], count=len(files)
+                    )
                 _save()
+
             pf.unlink(missing_ok=True)
+
         except Exception as e:
             update_job(jid, status="error", message=f"Error: {str(e)[:180]}")
         finally:
-            with _lock: _cancel.pop(jid, None)
+            with _lock:
+                _cancel.pop(jid, None)
             _queue.task_done()
 
 threading.Thread(target=worker, daemon=True).start()
